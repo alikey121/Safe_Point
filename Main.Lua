@@ -1,3 +1,4 @@
+
 -- SERVICIOS
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
@@ -95,50 +96,95 @@ strokeBolita.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 -- LÓGICA DE LA BOLITA
 local tbDragging, tbDragStart, tbStartPos
 local tickStart = 0
+local activeTouch = nil
 
 toggleBolita.InputBegan:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        if tbDragging then return end
+
         tbDragging = true
         tbDragStart = input.Position
         tbStartPos = toggleBolita.Position
         tickStart = tick()
+
+        if input.UserInputType == Enum.UserInputType.Touch then
+            activeTouch = input
+        else
+            activeTouch = nil
+        end
     end
 end)
+
 toggleBolita.InputEnded:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        if input.UserInputType == Enum.UserInputType.Touch and input ~= activeTouch then return end
+
         tbDragging = false
-        if tick() - tickStart < 0.2 then 
+        activeTouch = nil
+
+        if tick() - tickStart < 0.2 then
             menuFrame.Visible = not menuFrame.Visible
         end
     end
 end)
+
 UserInputService.InputChanged:Connect(function(input)
-    if tbDragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
-        local delta = input.Position - tbDragStart
-        toggleBolita.Position = UDim2.new(tbStartPos.X.Scale, tbStartPos.X.Offset + delta.X, tbStartPos.Y.Scale, tbStartPos.Y.Offset + delta.Y)
+    if tbDragging then
+        if activeTouch then
+            if input ~= activeTouch then return end
+        elseif input.UserInputType ~= Enum.UserInputType.MouseMovement then
+            return
+        end
+
+        if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+            local delta = input.Position - tbDragStart
+            toggleBolita.Position = UDim2.new(tbStartPos.X.Scale, tbStartPos.X.Offset + delta.X, tbStartPos.Y.Scale, tbStartPos.Y.Offset + delta.Y)
+        end
     end
 end)
 
 -- LÓGICA ARRASTRE MENU
 local dragging, dragStart, startPos
 local mouseHoveringSlider = false
+local activeMenuTouch = nil
 
 menuFrame.InputBegan:Connect(function(input)
     if (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) and not mouseHoveringSlider then
+        if dragging then return end
+
         dragging = true
         dragStart = input.Position
         startPos = menuFrame.Position
+
+        if input.UserInputType == Enum.UserInputType.Touch then
+            activeMenuTouch = input
+        else
+            activeMenuTouch = nil
+        end
     end
 end)
+
 menuFrame.InputEnded:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        if input.UserInputType == Enum.UserInputType.Touch and input ~= activeMenuTouch then return end
+
         dragging = false
+        activeMenuTouch = nil
     end
 end)
+
 UserInputService.InputChanged:Connect(function(input)
-    if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
-        local delta = input.Position - dragStart
-        menuFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+    if dragging then
+        if activeMenuTouch then
+            if input ~= activeMenuTouch then return end
+        elseif input.UserInputType ~= Enum.UserInputType.MouseMovement then
+            return
+        end
+
+        if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+            local delta = input.Position - dragStart
+            menuFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+        end
     end
 end)
 
@@ -277,10 +323,10 @@ listLayout.SortOrder = Enum.SortOrder.LayoutOrder
 local function refreshDropdown()
     for _, btn in pairs(dropdownButtons) do btn:Destroy() end
     dropdownButtons = {}
-    
+
     for index, posName in ipairs(orderedNames) do
         if not savedPositions[posName] then continue end
-        
+
         local item = Instance.new("TextButton")
         item.Name = "TP_" .. posName
         item.Size = UDim2.new(1, 0, 0, 28)
@@ -294,7 +340,7 @@ local function refreshDropdown()
         item.BorderSizePixel = 0
         item.LayoutOrder = index
         item.Parent = dropdownListFrame
-        
+
         -- LAS 3 RAYITAS (HAMBURGUESA)
         local dragIcon = Instance.new("TextButton", item)
         dragIcon.Size = UDim2.new(0, 25, 1, 0)
@@ -306,42 +352,42 @@ local function refreshDropdown()
         dragIcon.TextSize = 16
         dragIcon.Font = Enum.Font.GothamBold
         dragIcon.ZIndex = 2
-        
+
         -- LÓGICA DE REORDENAMIENTO RESISTENTE A BUG DE MÓVIL
         local connectionMove, connectionUp
-        
+
         dragIcon.InputBegan:Connect(function(input)
             if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
                 -- ¡CANDADO!: Si ya hay otro botón arrastrándose, ignoramos por completo entradas fantasmas
                 if activeDraggingBtn ~= nil then return end
                 activeDraggingBtn = item
-                
+
                 dropdownListFrame.ScrollingEnabled = false
-                
+
                 local originalIndex = item.LayoutOrder
                 local originalY = input.Position.Y
                 local originalOrder = {}
                 for _, v in ipairs(orderedNames) do table.insert(originalOrder, v) end
-                
+
                 -- Cambia al rojo oscuro/granate que pediste únicamente para este botón seleccionado
                 item.BackgroundColor3 = COLOR_ACCENT_DARK
                 dragIcon.TextColor3 = COLOR_TEXT
-                
+
                 connectionMove = UserInputService.InputChanged:Connect(function(moveInput)
                     if moveInput.UserInputType == Enum.UserInputType.MouseMovement or moveInput.UserInputType == Enum.UserInputType.Touch then
                         local deltaY = moveInput.Position.Y - originalY
                         local slotsMoved = math.floor((deltaY / 28) + 0.5)
                         local newIndex = math.clamp(originalIndex + slotsMoved, 1, #originalOrder)
-                        
+
                         local currentOrder = {}
                         for _, v in ipairs(originalOrder) do table.insert(currentOrder, v) end
-                        
+
                         local name = currentOrder[originalIndex]
                         table.remove(currentOrder, originalIndex)
                         table.insert(currentOrder, newIndex, name)
-                        
+
                         orderedNames = currentOrder
-                        
+
                         -- Reordenación directa ultra-optimizada O(N) sin lag por indexación directa
                         for i, n in ipairs(orderedNames) do
                             local btn = dropdownButtons[n]
@@ -351,27 +397,27 @@ local function refreshDropdown()
                         end
                     end
                 end)
-                
+
                 connectionUp = UserInputService.InputEnded:Connect(function(upInput)
                     if upInput.UserInputType == Enum.UserInputType.MouseButton1 or upInput.UserInputType == Enum.UserInputType.Touch then
                         -- Solo limpia si el botón que terminó el toque es el que realmente se estaba arrastrando
                         if activeDraggingBtn == item then
                             item.BackgroundColor3 = COLOR_BUTTON_DROP
                             dragIcon.TextColor3 = Color3.fromRGB(150, 150, 150)
-                            
+
                             dropdownListFrame.ScrollingEnabled = true
                             activeDraggingBtn = nil -- Liberamos el candado global
-                            
+
                             if connectionMove then connectionMove:Disconnect() end
                             if connectionUp then connectionUp:Disconnect() end
-                            
+
                             saveToStorage() 
                         end
                     end
                 end)
             end
         end)
-        
+
         -- Eventos Hover (Se deshabilitan visualmente si hay un arrastre en progreso)
         item.MouseEnter:Connect(function() 
             if activeDraggingBtn == nil then item.BackgroundColor3 = Color3.fromRGB(30, 30, 30) end
@@ -380,7 +426,7 @@ local function refreshDropdown()
             if activeDraggingBtn == nil then item.BackgroundColor3 = COLOR_BUTTON_DROP end
         end)
         item.MouseButton1Click:Connect(function() textBox.Text = posName end)
-        
+
         dropdownButtons[posName] = item
     end
     dropdownListFrame.CanvasSize = UDim2.new(0, 0, 0, #orderedNames * 28)
@@ -449,15 +495,4 @@ tweenTpButton.MouseButton1Click:Connect(function()
         local distance = (hrp.Position - targetCFrame.Position).Magnitude
         local timeToTake = distance / tweenSpeed
         local tweenInfo = TweenInfo.new(timeToTake, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, 0, false, 0)
-        currentTween = TweenService:Create(hrp, tweenInfo, {CFrame = targetCFrame})
-        currentTween:Play()
-        isTweening = true
-        tweenTpButton.Text = "Detener" 
-        currentTween.Completed:Connect(function(playbackState)
-            if playbackState == Enum.PlaybackState.Completed then
-                isTweening = false
-                tweenTpButton.Text = "Tween Tp"
-            end
-        end)
-    end
-end)
+        currentTween = TweenService:Create(hrp, tw
