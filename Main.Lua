@@ -1,4 +1,10 @@
 
+--[[
+    JS LIKE BETA // SAFE POINTS
+    PREMIUM DARK GAMING EDITION V3
+    Compact UI / Smooth Auto Scroll
+]]
+
 -- SERVICIOS
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
@@ -7,477 +13,925 @@ local UserInputService = game:GetService("UserInputService")
 
 -- VARIABLES PRINCIPALES
 local LocalPlayer = Players.LocalPlayer
-local PlaceId = game.PlaceId 
-local FileName = "TpSettings_" .. tostring(PlaceId) .. ".json" 
+local PlaceId = game.PlaceId
+local FileName = "TpSettings_" .. tostring(PlaceId) .. ".json"
+
 local savedPositions = {}
-local orderedNames = {} 
+local orderedNames = {}
 local dropdownActive = false
-local dropdownButtons = {} 
-local activeDraggingBtn = nil -- Candado definitivo para evitar duplicación de arrastres y lag
+local dropdownButtons = {}
+local activeDraggingBtn = nil
 
--- COLORES (ESTILO OSCURO CON ACENTO ROJO)
-local COLOR_BG = Color3.fromRGB(12, 12, 12)
-local COLOR_ACCENT = Color3.fromRGB(230, 0, 0)
-local COLOR_ACCENT_DARK = Color3.fromRGB(110, 0, 0) -- Rojo granate oscuro y elegante para el arrastre
-local COLOR_BUTTON_DROP = Color3.fromRGB(18, 18, 18)
+-- COLORES
+local COLOR_BG = Color3.fromRGB(12, 12, 14)
+local COLOR_PANEL = Color3.fromRGB(20, 20, 23)
+local COLOR_BUTTON = Color3.fromRGB(27, 27, 31)
+local COLOR_BUTTON_HOVER = Color3.fromRGB(42, 30, 34)
+local COLOR_ACCENT = Color3.fromRGB(230, 0, 35)
+local COLOR_ACCENT_DARK = Color3.fromRGB(110, 0, 20)
 local COLOR_TEXT = Color3.fromRGB(255, 255, 255)
+local COLOR_MUTED = Color3.fromRGB(145, 145, 150)
+local COLOR_LINE = Color3.fromRGB(48, 35, 39)
 
 ---------------------------------------------------------
--- FUNCIONES DE GUARDADO
+-- FUNCIONES VISUALES
 ---------------------------------------------------------
+
+local function addCorner(object, radius)
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, radius)
+    corner.Parent = object
+    return corner
+end
+
+local function addStroke(object, color, thickness, transparency)
+    local stroke = Instance.new("UIStroke")
+    stroke.Color = color
+    stroke.Thickness = thickness
+    stroke.Transparency = transparency or 0
+    stroke.Parent = object
+    return stroke
+end
+
+local function createTween(object, duration, properties)
+    local tween = TweenService:Create(
+        object,
+        TweenInfo.new(duration, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
+        properties
+    )
+    tween:Play()
+    return tween
+end
+
+---------------------------------------------------------
+-- GUARDADO
+---------------------------------------------------------
+
 local function saveToStorage()
-    local dataToSave = { order = orderedNames, positions = {} }
+    local dataToSave = {
+        order = orderedNames,
+        positions = {}
+    }
+
     for name, cframe in pairs(savedPositions) do
         dataToSave.positions[name] = {cframe:GetComponents()}
     end
-    if writefile then writefile(FileName, HttpService:JSONEncode(dataToSave)) end
+
+    if writefile then
+        writefile(FileName, HttpService:JSONEncode(dataToSave))
+    end
 end
 
 local function loadFromStorage()
     if readfile and isfile and isfile(FileName) then
-        local success, decodedData = pcall(function() return HttpService:JSONDecode(readfile(FileName)) end)
+        local success, decodedData = pcall(function()
+            return HttpService:JSONDecode(readfile(FileName))
+        end)
+
         if success and decodedData then
             if decodedData.order and decodedData.positions then
-                for name, components in pairs(decodedData.positions) do 
-                    savedPositions[name] = CFrame.new(unpack(components)) 
+                for name, components in pairs(decodedData.positions) do
+                    savedPositions[name] = CFrame.new(unpack(components))
                 end
+
                 orderedNames = decodedData.order
             else
-                for name, components in pairs(decodedData) do 
-                    savedPositions[name] = CFrame.new(unpack(components)) 
+                for name, components in pairs(decodedData) do
+                    savedPositions[name] = CFrame.new(unpack(components))
                     table.insert(orderedNames, name)
                 end
             end
         end
     end
 end
+
 loadFromStorage()
 
+---------------------------------------------------------
 -- INTERFAZ
+---------------------------------------------------------
+
 local screenGui = Instance.new("ScreenGui")
 screenGui.Name = "TpMenuGui"
-screenGui.ResetOnSpawn = false 
+screenGui.ResetOnSpawn = false
+screenGui.DisplayOrder = 20
 screenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
 
-local menuFrame = Instance.new("Frame", screenGui)
-menuFrame.Name = "TpMenuFrame"
-menuFrame.Size = UDim2.new(0, 190, 0, 210) 
-menuFrame.Position = UDim2.new(0.5, -95, 0.4, 0)
-menuFrame.BackgroundColor3 = COLOR_BG
-menuFrame.BackgroundTransparency = 0.05
-menuFrame.Active = true
-menuFrame.BorderSizePixel = 0
-menuFrame.Visible = false 
-Instance.new("UICorner", menuFrame).CornerRadius = UDim.new(0, 12)
-local menuStroke = Instance.new("UIStroke", menuFrame)
-menuStroke.Color = COLOR_ACCENT
-menuStroke.Thickness = 2
+---------------------------------------------------------
+-- MENÚ PRINCIPAL
+---------------------------------------------------------
 
--- BOLITA ICONO "JsTp"
-local toggleBolita = Instance.new("TextButton", screenGui)
+local menuFrame = Instance.new("Frame")
+menuFrame.Name = "TpMenuFrame"
+menuFrame.Size = UDim2.new(0, 220, 0, 270)
+menuFrame.Position = UDim2.new(0.5, -110, 0.4, 0)
+menuFrame.BackgroundColor3 = COLOR_BG
+menuFrame.BackgroundTransparency = 0.02
+menuFrame.BorderSizePixel = 0
+menuFrame.Active = true
+menuFrame.Visible = false
+menuFrame.Parent = screenGui
+
+-- ESCALA UNIFORME DEL DISEÑO
+local menuScale = Instance.new("UIScale")
+menuScale.Scale = 0.88
+menuScale.Parent = menuFrame
+
+addCorner(menuFrame, 15)
+addStroke(menuFrame, COLOR_ACCENT, 1.7, 0.05)
+
+---------------------------------------------------------
+-- DETALLE SUPERIOR
+---------------------------------------------------------
+
+local topLine = Instance.new("Frame")
+topLine.Size = UDim2.new(0.35, 0, 0, 3)
+topLine.Position = UDim2.new(0.325, 0, 0, 0)
+topLine.BackgroundColor3 = COLOR_ACCENT
+topLine.BorderSizePixel = 0
+topLine.Parent = menuFrame
+
+addCorner(topLine, 5)
+
+---------------------------------------------------------
+-- CABECERA
+---------------------------------------------------------
+
+local header = Instance.new("Frame")
+header.Size = UDim2.new(1, -20, 0, 43)
+header.Position = UDim2.new(0, 10, 0, 5)
+header.BackgroundTransparency = 1
+header.Active = true
+header.Parent = menuFrame
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, -35, 0, 22)
+title.Position = UDim2.new(0, 2, 0, 1)
+title.BackgroundTransparency = 1
+title.Text = "JS LIKE BETA"
+title.TextColor3 = COLOR_TEXT
+title.Font = Enum.Font.GothamBold
+title.TextSize = 14
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.Parent = header
+
+local subtitle = Instance.new("TextLabel")
+subtitle.Size = UDim2.new(1, -35, 0, 14)
+subtitle.Position = UDim2.new(0, 3, 0, 23)
+subtitle.BackgroundTransparency = 1
+subtitle.Text = "SAFE POINTS  /  TELEPORT SYSTEM"
+subtitle.TextColor3 = COLOR_MUTED
+subtitle.Font = Enum.Font.GothamMedium
+subtitle.TextSize = 8
+subtitle.TextXAlignment = Enum.TextXAlignment.Left
+subtitle.Parent = header
+
+local closeButton = Instance.new("TextButton")
+closeButton.Size = UDim2.new(0, 27, 0, 27)
+closeButton.Position = UDim2.new(1, -27, 0, 4)
+closeButton.BackgroundColor3 = COLOR_BUTTON
+closeButton.Text = "×"
+closeButton.TextColor3 = COLOR_MUTED
+closeButton.TextSize = 20
+closeButton.Font = Enum.Font.GothamMedium
+closeButton.AutoButtonColor = false
+closeButton.Parent = header
+
+addCorner(closeButton, 8)
+
+closeButton.MouseButton1Click:Connect(function()
+    createTween(menuFrame, 0.15, {
+        BackgroundTransparency = 0.5
+    })
+
+    task.wait(0.15)
+    menuFrame.Visible = false
+    menuFrame.BackgroundTransparency = 0.02
+end)
+
+local separator = Instance.new("Frame")
+separator.Size = UDim2.new(1, -22, 0, 1)
+separator.Position = UDim2.new(0, 11, 0, 51)
+separator.BackgroundColor3 = COLOR_LINE
+separator.BorderSizePixel = 0
+separator.Parent = menuFrame
+
+---------------------------------------------------------
+-- BOLITA
+---------------------------------------------------------
+
+local toggleBolita = Instance.new("TextButton")
 toggleBolita.Name = "ToggleBolita"
 toggleBolita.Size = UDim2.new(0, 55, 0, 55)
 toggleBolita.Position = UDim2.new(0.02, 0, 0.5, 0)
 toggleBolita.BackgroundColor3 = Color3.fromRGB(12, 12, 12)
 toggleBolita.Text = "JsTp"
-toggleBolita.TextColor3 = COLOR_ACCENT 
+toggleBolita.TextColor3 = COLOR_ACCENT
 toggleBolita.Font = Enum.Font.GothamBold
-toggleBolita.TextSize = 13 
+toggleBolita.TextSize = 13
 toggleBolita.AutoButtonColor = false
-Instance.new("UICorner", toggleBolita).CornerRadius = UDim.new(1, 0)
-local aspectRatio = Instance.new("UIAspectRatioConstraint", toggleBolita) 
-aspectRatio.AspectRatio = 1
+toggleBolita.Parent = screenGui
 
-local strokeBolita = Instance.new("UIStroke", toggleBolita)
-strokeBolita.Color = COLOR_ACCENT
-strokeBolita.Thickness = 1.5 
+addCorner(toggleBolita, 100)
+
+local aspectRatio = Instance.new("UIAspectRatioConstraint")
+aspectRatio.AspectRatio = 1
+aspectRatio.Parent = toggleBolita
+
+local strokeBolita = addStroke(toggleBolita, COLOR_ACCENT, 1.5)
 strokeBolita.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 
--- LÓGICA DE LA BOLITA
-local tbDragging, tbDragStart, tbStartPos
-local tickStart = 0
-local activeTouch = nil
+---------------------------------------------------------
+-- ARRASTRE SEGURO BOLITA
+---------------------------------------------------------
+
+local tbDragging = false
+local tbDragStart
+local tbStartPos
+local tbActiveInput
+local tbMoved = false
 
 toggleBolita.InputBegan:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+    or input.UserInputType == Enum.UserInputType.Touch then
+
         if tbDragging then return end
 
         tbDragging = true
         tbDragStart = input.Position
         tbStartPos = toggleBolita.Position
-        tickStart = tick()
-
-        if input.UserInputType == Enum.UserInputType.Touch then
-            activeTouch = input
-        else
-            activeTouch = nil
-        end
-    end
-end)
-
-toggleBolita.InputEnded:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-        if input.UserInputType == Enum.UserInputType.Touch and input ~= activeTouch then return end
-
-        tbDragging = false
-        activeTouch = nil
-
-        if tick() - tickStart < 0.2 then
-            menuFrame.Visible = not menuFrame.Visible
-        end
+        tbActiveInput = input
+        tbMoved = false
     end
 end)
 
 UserInputService.InputChanged:Connect(function(input)
-    if tbDragging then
-        if activeTouch then
-            if input ~= activeTouch then return end
-        elseif input.UserInputType ~= Enum.UserInputType.MouseMovement then
-            return
+    if not tbDragging then return end
+
+    local validInput = false
+
+    if tbActiveInput.UserInputType == Enum.UserInputType.Touch then
+        validInput = input == tbActiveInput
+    else
+        validInput = input.UserInputType == Enum.UserInputType.MouseMovement
+    end
+
+    if validInput then
+        local delta = input.Position - tbDragStart
+
+        if delta.Magnitude > 6 then
+            tbMoved = true
         end
 
-        if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
-            local delta = input.Position - tbDragStart
-            toggleBolita.Position = UDim2.new(tbStartPos.X.Scale, tbStartPos.X.Offset + delta.X, tbStartPos.Y.Scale, tbStartPos.Y.Offset + delta.Y)
-        end
-    end
-end)
-
--- LÓGICA ARRASTRE MENU
-local dragging, dragStart, startPos
-local mouseHoveringSlider = false
-local activeMenuTouch = nil
-
-menuFrame.InputBegan:Connect(function(input)
-    if (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) and not mouseHoveringSlider then
-        if dragging then return end
-
-        dragging = true
-        dragStart = input.Position
-        startPos = menuFrame.Position
-
-        if input.UserInputType == Enum.UserInputType.Touch then
-            activeMenuTouch = input
-        else
-            activeMenuTouch = nil
-        end
-    end
-end)
-
-menuFrame.InputEnded:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-        if input.UserInputType == Enum.UserInputType.Touch and input ~= activeMenuTouch then return end
-
-        dragging = false
-        activeMenuTouch = nil
-    end
-end)
-
-UserInputService.InputChanged:Connect(function(input)
-    if dragging then
-        if activeMenuTouch then
-            if input ~= activeMenuTouch then return end
-        elseif input.UserInputType ~= Enum.UserInputType.MouseMovement then
-            return
-        end
-
-        if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
-            local delta = input.Position - dragStart
-            menuFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
-        end
-    end
-end)
-
--- TÍTULO
-local title = Instance.new("TextLabel", menuFrame)
-title.Size = UDim2.new(1, -20, 0, 30)
-title.Position = UDim2.new(0, 10, 0, 0)
-title.BackgroundTransparency = 1
-title.Text = "Js Like Beta // TPs"
-title.TextColor3 = COLOR_ACCENT
-title.Font = Enum.Font.GothamBold
-title.TextSize = 12
-title.TextXAlignment = Enum.TextXAlignment.Left
-
--- FUNCIÓN CREAR BOTONES
-local function createStyledButton(pos, size, text)
-    local btn = Instance.new("TextButton", menuFrame)
-    btn.Size = size
-    btn.Position = pos
-    btn.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
-    btn.Text = text
-    btn.TextColor3 = COLOR_TEXT
-    btn.Font = Enum.Font.GothamBold
-    btn.TextSize = 12
-    Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
-    local stroke = Instance.new("UIStroke", btn)
-    stroke.Color = COLOR_ACCENT
-    stroke.Thickness = 1
-    return btn
-end
-
--- TEXTBOX
-local textBox = Instance.new("TextBox", menuFrame)
-textBox.Size = UDim2.new(0, 75, 0, 40)
-textBox.Position = UDim2.new(0, 12, 0, 28)
-textBox.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
-textBox.TextColor3 = COLOR_TEXT
-textBox.PlaceholderText = "Nombre.."
-textBox.PlaceholderColor3 = Color3.fromRGB(100, 100, 100)
-textBox.Font = Enum.Font.Gotham
-textBox.TextSize = 12
-Instance.new("UICorner", textBox).CornerRadius = UDim.new(0, 6)
-Instance.new("UIStroke", textBox, {Color = COLOR_ACCENT, Thickness = 1})
-
--- BOTONES BASE
-local deleteButton = createStyledButton(UDim2.new(0, 93, 0, 28), UDim2.new(0, 85, 0, 40), "Borrar")
-local dropdownMain = createStyledButton(UDim2.new(0, 12, 0, 72), UDim2.new(0, 75, 0, 40), "Ver Tps ►")
-local tpButton = createStyledButton(UDim2.new(0, 12, 0, 116), UDim2.new(0, 75, 0, 40), "Tepear")
-local saveButton = createStyledButton(UDim2.new(0, 93, 0, 72), UDim2.new(0, 85, 0, 40), "Guardar")
-local tweenTpButton = createStyledButton(UDim2.new(0, 93, 0, 116), UDim2.new(0, 85, 0, 40), "Tween Tp")
-
--- SLIDER VELOCIDAD
-local tweenSpeed = 150 
-local minSpeed, maxSpeed = 10, 500
-local sliderDragging = false
-
-local sliderContainer = Instance.new("Frame", menuFrame)
-sliderContainer.Size = UDim2.new(0, 166, 0, 35)
-sliderContainer.Position = UDim2.new(0, 12, 0, 162)
-sliderContainer.BackgroundTransparency = 1 
-sliderContainer.MouseEnter:Connect(function() mouseHoveringSlider = true end)
-sliderContainer.MouseLeave:Connect(function() mouseHoveringSlider = false end)
-
-local sliderText = Instance.new("TextLabel", sliderContainer)
-sliderText.Size = UDim2.new(1, 0, 0, 15)
-sliderText.Position = UDim2.new(0, 0, 0, 0)
-sliderText.BackgroundTransparency = 1
-sliderText.Text = "Velocidad: " .. tostring(tweenSpeed)
-sliderText.TextColor3 = COLOR_TEXT
-sliderText.Font = Enum.Font.GothamBold
-sliderText.TextSize = 11
-
-local sliderLine = Instance.new("Frame", sliderContainer)
-sliderLine.Size = UDim2.new(1, 0, 0, 4)
-sliderLine.Position = UDim2.new(0, 0, 0, 22)
-sliderLine.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
-sliderLine.BorderSizePixel = 0
-Instance.new("UICorner", sliderLine).CornerRadius = UDim.new(1, 0)
-
-local sliderFill = Instance.new("Frame", sliderLine)
-local startPercentage = (tweenSpeed - minSpeed) / (maxSpeed - minSpeed)
-sliderFill.Size = UDim2.new(startPercentage, 0, 1, 0)
-sliderFill.BackgroundColor3 = COLOR_ACCENT
-sliderFill.BorderSizePixel = 0
-Instance.new("UICorner", sliderFill).CornerRadius = UDim.new(1, 0)
-
-local sliderBall = Instance.new("TextButton", sliderContainer)
-sliderBall.Size = UDim2.new(0, 14, 0, 14)
-sliderBall.Position = UDim2.new(startPercentage, -7, 0, 17)
-sliderBall.BackgroundColor3 = COLOR_ACCENT
-sliderBall.Text = ""
-sliderBall.AutoButtonColor = false
-Instance.new("UICorner", sliderBall).CornerRadius = UDim.new(1, 0)
-
-sliderBall.InputBegan:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-        sliderDragging = true
-        mouseHoveringSlider = true
-    end
-end)
-
-UserInputService.InputChanged:Connect(function(input)
-    if sliderDragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
-        local relativeX = math.clamp(input.Position.X - sliderLine.AbsolutePosition.X, 0, sliderLine.AbsoluteSize.X)
-        local percentage = relativeX / sliderLine.AbsoluteSize.X
-        sliderFill.Size = UDim2.new(percentage, 0, 1, 0)
-        sliderBall.Position = UDim2.new(percentage, -7, 0, 17)
-        tweenSpeed = math.floor(minSpeed + (maxSpeed - minSpeed) * percentage)
-        sliderText.Text = "Velocidad: " .. tostring(tweenSpeed)
+        toggleBolita.Position = UDim2.new(
+            tbStartPos.X.Scale,
+            tbStartPos.X.Offset + delta.X,
+            tbStartPos.Y.Scale,
+            tbStartPos.Y.Offset + delta.Y
+        )
     end
 end)
 
 UserInputService.InputEnded:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-        sliderDragging = false
-        mouseHoveringSlider = false
+    if not tbDragging or input ~= tbActiveInput then return end
+
+    tbDragging = false
+    tbActiveInput = nil
+
+    if not tbMoved then
+        menuFrame.Visible = not menuFrame.Visible
     end
 end)
 
+---------------------------------------------------------
+-- ARRASTRE MENÚ
+---------------------------------------------------------
+
+local menuDragging = false
+local menuDragStart
+local menuStartPos
+local menuActiveInput
+
+header.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+    or input.UserInputType == Enum.UserInputType.Touch then
+
+        if menuDragging then return end
+
+        menuDragging = true
+        menuDragStart = input.Position
+        menuStartPos = menuFrame.Position
+        menuActiveInput = input
+    end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+    if not menuDragging then return end
+
+    local validInput = false
+
+    if menuActiveInput.UserInputType == Enum.UserInputType.Touch then
+        validInput = input == menuActiveInput
+    else
+        validInput = input.UserInputType == Enum.UserInputType.MouseMovement
+    end
+
+    if validInput then
+        local delta = input.Position - menuDragStart
+
+        menuFrame.Position = UDim2.new(
+            menuStartPos.X.Scale,
+            menuStartPos.X.Offset + delta.X,
+            menuStartPos.Y.Scale,
+            menuStartPos.Y.Offset + delta.Y
+        )
+    end
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+    if menuDragging and input == menuActiveInput then
+        menuDragging = false
+        menuActiveInput = nil
+    end
+end)
+
+---------------------------------------------------------
+-- CAMPO DE NOMBRE
+---------------------------------------------------------
+
+local textBox = Instance.new("TextBox")
+textBox.Size = UDim2.new(1, -22, 0, 34)
+textBox.Position = UDim2.new(0, 11, 0, 61)
+textBox.BackgroundColor3 = COLOR_PANEL
+textBox.TextColor3 = COLOR_TEXT
+textBox.PlaceholderText = "  Nombre del Safe Point..."
+textBox.PlaceholderColor3 = COLOR_MUTED
+textBox.Font = Enum.Font.Gotham
+textBox.TextSize = 11
+textBox.TextXAlignment = Enum.TextXAlignment.Left
+textBox.ClearTextOnFocus = false
+textBox.Parent = menuFrame
+
+addCorner(textBox, 8)
+addStroke(textBox, COLOR_LINE, 1)
+
+---------------------------------------------------------
+-- BOTONES
+---------------------------------------------------------
+
+local function createStyledButton(pos, size, text, accent)
+    local btn = Instance.new("TextButton")
+    btn.Size = size
+    btn.Position = pos
+    btn.BackgroundColor3 = COLOR_BUTTON
+    btn.Text = text
+    btn.TextColor3 = accent and COLOR_ACCENT or COLOR_TEXT
+    btn.Font = Enum.Font.GothamBold
+    btn.TextSize = 10
+    btn.AutoButtonColor = false
+    btn.Parent = menuFrame
+
+    addCorner(btn, 8)
+
+    local stroke = addStroke(btn, COLOR_LINE, 1)
+
+    btn.MouseEnter:Connect(function()
+        createTween(btn, 0.13, {
+            BackgroundColor3 = COLOR_BUTTON_HOVER
+        })
+
+        createTween(stroke, 0.13, {
+            Color = COLOR_ACCENT
+        })
+    end)
+
+    btn.MouseLeave:Connect(function()
+        createTween(btn, 0.13, {
+            BackgroundColor3 = COLOR_BUTTON
+        })
+
+        createTween(stroke, 0.13, {
+            Color = COLOR_LINE
+        })
+    end)
+
+    return btn
+end
+
+local deleteButton = createStyledButton(
+    UDim2.new(0, 11, 0, 105),
+    UDim2.new(0.5, -16, 0, 35),
+    "BORRAR",
+    false
+)
+
+local dropdownMain = createStyledButton(
+    UDim2.new(0.5, 5, 0, 105),
+    UDim2.new(0.5, -16, 0, 35),
+    "VER TPS  ›",
+    true
+)
+
+local saveButton = createStyledButton(
+    UDim2.new(0, 11, 0, 148),
+    UDim2.new(0.5, -16, 0, 35),
+    "GUARDAR",
+    false
+)
+
+local tpButton = createStyledButton(
+    UDim2.new(0.5, 5, 0, 148),
+    UDim2.new(0.5, -16, 0, 35),
+    "TEPEAR",
+    true
+)
+
+local tweenTpButton = createStyledButton(
+    UDim2.new(0, 11, 0, 191),
+    UDim2.new(1, -22, 0, 35),
+    "TWEEN TP  →",
+    true
+)
+
+---------------------------------------------------------
+-- SLIDER
+---------------------------------------------------------
+
+local tweenSpeed = 150
+local minSpeed, maxSpeed = 10, 500
+local sliderDragging = false
+local sliderActiveInput = nil
+
+local sliderContainer = Instance.new("Frame")
+sliderContainer.Size = UDim2.new(1, -22, 0, 34)
+sliderContainer.Position = UDim2.new(0, 11, 0, 231)
+sliderContainer.BackgroundTransparency = 1
+sliderContainer.Parent = menuFrame
+
+local sliderText = Instance.new("TextLabel")
+sliderText.Size = UDim2.new(1, 0, 0, 15)
+sliderText.BackgroundTransparency = 1
+sliderText.Text = "VELOCIDAD  /  " .. tostring(tweenSpeed)
+sliderText.TextColor3 = COLOR_TEXT
+sliderText.Font = Enum.Font.GothamBold
+sliderText.TextSize = 10
+sliderText.Parent = sliderContainer
+
+local sliderLine = Instance.new("Frame")
+sliderLine.Size = UDim2.new(1, -4, 0, 5)
+sliderLine.Position = UDim2.new(0, 2, 0, 23)
+sliderLine.BackgroundColor3 = COLOR_BUTTON
+sliderLine.BorderSizePixel = 0
+sliderLine.Parent = sliderContainer
+
+addCorner(sliderLine, 10)
+
+local startPercentage = (tweenSpeed - minSpeed) / (maxSpeed - minSpeed)
+
+local sliderFill = Instance.new("Frame")
+sliderFill.Size = UDim2.new(startPercentage, 0, 1, 0)
+sliderFill.BackgroundColor3 = COLOR_ACCENT
+sliderFill.BorderSizePixel = 0
+sliderFill.Parent = sliderLine
+
+addCorner(sliderFill, 10)
+
+local sliderBall = Instance.new("TextButton")
+sliderBall.Size = UDim2.new(0, 14, 0, 14)
+sliderBall.Position = UDim2.new(startPercentage, -7, 0, -4)
+sliderBall.BackgroundColor3 = COLOR_ACCENT
+sliderBall.Text = ""
+sliderBall.AutoButtonColor = false
+sliderBall.Parent = sliderLine
+
+addCorner(sliderBall, 100)
+
+local function updateSlider(inputPosition)
+    local relativeX = math.clamp(
+        inputPosition.X - sliderLine.AbsolutePosition.X,
+        0,
+        sliderLine.AbsoluteSize.X
+    )
+
+    local percentage = relativeX / sliderLine.AbsoluteSize.X
+
+    sliderFill.Size = UDim2.new(percentage, 0, 1, 0)
+    sliderBall.Position = UDim2.new(percentage, -7, 0, -4)
+
+    tweenSpeed = math.floor(
+        minSpeed + (maxSpeed - minSpeed) * percentage
+    )
+
+    sliderText.Text = "VELOCIDAD  /  " .. tostring(tweenSpeed)
+end
+
+sliderBall.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+    or input.UserInputType == Enum.UserInputType.Touch then
+
+        sliderDragging = true
+        sliderActiveInput = input
+    end
+end)
+
+sliderLine.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+    or input.UserInputType == Enum.UserInputType.Touch then
+
+        sliderDragging = true
+        sliderActiveInput = input
+        updateSlider(input.Position)
+    end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+    if not sliderDragging then return end
+
+    local validInput = false
+
+    if sliderActiveInput.UserInputType == Enum.UserInputType.Touch then
+        validInput = input == sliderActiveInput
+    else
+        validInput = input.UserInputType == Enum.UserInputType.MouseMovement
+    end
+
+    if validInput then
+        updateSlider(input.Position)
+    end
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+    if sliderDragging and input == sliderActiveInput then
+        sliderDragging = false
+        sliderActiveInput = nil
+    end
+end)
+
+---------------------------------------------------------
 -- DROPDOWN
-local dropdownListFrame = Instance.new("ScrollingFrame", menuFrame)
+---------------------------------------------------------
+
+local dropdownListFrame = Instance.new("ScrollingFrame")
 dropdownListFrame.Name = "DropdownFrame"
-dropdownListFrame.Size = UDim2.new(0, 0, 0, 210) 
-dropdownListFrame.Position = UDim2.new(1, 5, 0, 0)
+dropdownListFrame.Size = UDim2.new(0, 0, 0, 270)
+dropdownListFrame.Position = UDim2.new(1, 7, 0, 0)
 dropdownListFrame.BackgroundColor3 = COLOR_BG
 dropdownListFrame.Visible = false
 dropdownListFrame.ScrollBarThickness = 2
+dropdownListFrame.ScrollBarImageColor3 = COLOR_ACCENT
 dropdownListFrame.BorderSizePixel = 0
 dropdownListFrame.ClipsDescendants = true
-Instance.new("UICorner", dropdownListFrame).CornerRadius = UDim.new(0, 6)
-Instance.new("UIStroke", dropdownListFrame, {Color = COLOR_ACCENT, Thickness = 2})
+dropdownListFrame.CanvasSize = UDim2.new(0, 0, 0, 0)
+dropdownListFrame.Parent = menuFrame
 
-local listLayout = Instance.new("UIListLayout", dropdownListFrame)
-listLayout.SortOrder = Enum.SortOrder.LayoutOrder 
+addCorner(dropdownListFrame, 12)
+addStroke(dropdownListFrame, COLOR_ACCENT, 1.5)
+
+local listLayout = Instance.new("UIListLayout")
+listLayout.SortOrder = Enum.SortOrder.LayoutOrder
+listLayout.Padding = UDim.new(0, 3)
+listLayout.Parent = dropdownListFrame
+
+local listPadding = Instance.new("UIPadding")
+listPadding.PaddingTop = UDim.new(0, 7)
+listPadding.PaddingBottom = UDim.new(0, 7)
+listPadding.PaddingLeft = UDim.new(0, 6)
+listPadding.PaddingRight = UDim.new(0, 6)
+listPadding.Parent = dropdownListFrame
+
+---------------------------------------------------------
+-- REORDENAMIENTO Y AUTO-SCROLL
+---------------------------------------------------------
 
 local function refreshDropdown()
-    for _, btn in pairs(dropdownButtons) do btn:Destroy() end
+    for _, btn in pairs(dropdownButtons) do
+        btn:Destroy()
+    end
+
     dropdownButtons = {}
 
     for index, posName in ipairs(orderedNames) do
-        if not savedPositions[posName] then continue end
+        if not savedPositions[posName] then
+            continue
+        end
 
         local item = Instance.new("TextButton")
         item.Name = "TP_" .. posName
-        item.Size = UDim2.new(1, 0, 0, 28)
-        item.BackgroundColor3 = COLOR_BUTTON_DROP
+        item.Size = UDim2.new(1, 0, 0, 32)
+        item.BackgroundColor3 = COLOR_BUTTON
         item.AutoButtonColor = false
-        item.Text = "  " .. posName 
+        item.Text = "  " .. posName
         item.TextXAlignment = Enum.TextXAlignment.Left
         item.TextColor3 = COLOR_TEXT
-        item.Font = Enum.Font.Gotham
-        item.TextSize = 12
+        item.Font = Enum.Font.GothamMedium
+        item.TextSize = 11
         item.BorderSizePixel = 0
         item.LayoutOrder = index
         item.Parent = dropdownListFrame
 
-        -- LAS 3 RAYITAS (HAMBURGUESA)
-        local dragIcon = Instance.new("TextButton", item)
-        dragIcon.Size = UDim2.new(0, 25, 1, 0)
-        dragIcon.Position = UDim2.new(1, 0, 0, 0)
+        addCorner(item, 7)
+
+        local dragIcon = Instance.new("TextButton")
+        dragIcon.Size = UDim2.new(0, 26, 1, 0)
+        dragIcon.Position = UDim2.new(1, -3, 0, 0)
         dragIcon.AnchorPoint = Vector2.new(1, 0)
         dragIcon.BackgroundTransparency = 1
         dragIcon.Text = "≡"
-        dragIcon.TextColor3 = Color3.fromRGB(150, 150, 150)
-        dragIcon.TextSize = 16
+        dragIcon.TextColor3 = COLOR_MUTED
+        dragIcon.TextSize = 17
         dragIcon.Font = Enum.Font.GothamBold
         dragIcon.ZIndex = 2
+        dragIcon.Parent = item
 
-        -- LÓGICA DE REORDENAMIENTO RESISTENTE A BUG DE MÓVIL
-        local connectionMove, connectionUp
+        local connectionMove
+        local connectionUp
 
         dragIcon.InputBegan:Connect(function(input)
-            if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-                -- ¡CANDADO!: Si ya hay otro botón arrastrándose, ignoramos por completo entradas fantasmas
-                if activeDraggingBtn ~= nil then return end
-                activeDraggingBtn = item
+            if input.UserInputType ~= Enum.UserInputType.MouseButton1
+            and input.UserInputType ~= Enum.UserInputType.Touch then
+                return
+            end
 
-                dropdownListFrame.ScrollingEnabled = false
+            if activeDraggingBtn ~= nil then return end
 
-                local originalIndex = item.LayoutOrder
-                local originalY = input.Position.Y
-                local originalOrder = {}
-                for _, v in ipairs(orderedNames) do table.insert(originalOrder, v) end
+            activeDraggingBtn = item
 
-                -- Cambia al rojo oscuro/granate que pediste únicamente para este botón seleccionado
-                item.BackgroundColor3 = COLOR_ACCENT_DARK
-                dragIcon.TextColor3 = COLOR_TEXT
+            dropdownListFrame.ScrollingEnabled = false
 
-                connectionMove = UserInputService.InputChanged:Connect(function(moveInput)
-                    if moveInput.UserInputType == Enum.UserInputType.MouseMovement or moveInput.UserInputType == Enum.UserInputType.Touch then
-                        local deltaY = moveInput.Position.Y - originalY
-                        local slotsMoved = math.floor((deltaY / 28) + 0.5)
-                        local newIndex = math.clamp(originalIndex + slotsMoved, 1, #originalOrder)
+            local activeDragInput = input
+            local pointerY = input.Position.Y
+            local originalOrder = {}
 
-                        local currentOrder = {}
-                        for _, v in ipairs(originalOrder) do table.insert(currentOrder, v) end
+            for _, v in ipairs(orderedNames) do
+                table.insert(originalOrder, v)
+            end
 
-                        local name = currentOrder[originalIndex]
-                        table.remove(currentOrder, originalIndex)
-                        table.insert(currentOrder, newIndex, name)
+            local originalIndex = item.LayoutOrder
 
-                        orderedNames = currentOrder
+            item.BackgroundColor3 = COLOR_ACCENT_DARK
+            dragIcon.TextColor3 = COLOR_TEXT
 
-                        -- Reordenación directa ultra-optimizada O(N) sin lag por indexación directa
-                        for i, n in ipairs(orderedNames) do
-                            local btn = dropdownButtons[n]
-                            if btn then 
-                                btn.LayoutOrder = i
-                            end
-                        end
+            -- CALCULAR POSICIÓN SEGÚN EL SCROLL ACTUAL
+            local function updateDragOrder()
+                if activeDraggingBtn ~= item then return end
+
+                local relativeY =
+                    pointerY
+                    - dropdownListFrame.AbsolutePosition.Y
+                    + dropdownListFrame.CanvasPosition.Y
+                    - 7
+
+                local newIndex = math.clamp(
+                    math.floor(relativeY / 35) + 1,
+                    1,
+                    #originalOrder
+                )
+
+                local currentOrder = {}
+
+                for _, v in ipairs(originalOrder) do
+                    table.insert(currentOrder, v)
+                end
+
+                local name = currentOrder[originalIndex]
+
+                table.remove(currentOrder, originalIndex)
+                table.insert(currentOrder, newIndex, name)
+
+                orderedNames = currentOrder
+
+                for i, n in ipairs(orderedNames) do
+                    local btn = dropdownButtons[n]
+
+                    if btn then
+                        btn.LayoutOrder = i
                     end
-                end)
+                end
+            end
 
-                connectionUp = UserInputService.InputEnded:Connect(function(upInput)
-                    if upInput.UserInputType == Enum.UserInputType.MouseButton1 or upInput.UserInputType == Enum.UserInputType.Touch then
-                        -- Solo limpia si el botón que terminó el toque es el que realmente se estaba arrastrando
-                        if activeDraggingBtn == item then
-                            item.BackgroundColor3 = COLOR_BUTTON_DROP
-                            dragIcon.TextColor3 = Color3.fromRGB(150, 150, 150)
+            -- MOVIMIENTO DEL DEDO / RATÓN
+            connectionMove = UserInputService.InputChanged:Connect(function(moveInput)
+                local validInput = false
 
-                            dropdownListFrame.ScrollingEnabled = true
-                            activeDraggingBtn = nil -- Liberamos el candado global
+                if activeDragInput.UserInputType == Enum.UserInputType.Touch then
+                    validInput = moveInput == activeDragInput
+                else
+                    validInput =
+                        moveInput.UserInputType == Enum.UserInputType.MouseMovement
+                end
 
-                            if connectionMove then connectionMove:Disconnect() end
-                            if connectionUp then connectionUp:Disconnect() end
+                if not validInput then return end
 
-                            saveToStorage() 
-                        end
+                pointerY = moveInput.Position.Y
+                updateDragOrder()
+            end)
+
+            -- AUTO-SCROLL PROGRESIVO
+            task.spawn(function()
+                while activeDraggingBtn == item do
+                    task.wait(0.03)
+
+                    if activeDraggingBtn ~= item then
+                        break
                     end
-                end)
+
+                    local top = dropdownListFrame.AbsolutePosition.Y
+                    local height = dropdownListFrame.AbsoluteSize.Y
+                    local bottom = top + height
+
+                    local edgeDistance = 38
+                    local scrollAmount = 0
+
+                    -- DESPLAZAMIENTO HACIA ARRIBA
+                    if pointerY < top + edgeDistance then
+                        local intensity = math.clamp(
+                            (top + edgeDistance - pointerY) / edgeDistance,
+                            0,
+                            1
+                        )
+
+                        scrollAmount = -2 - (intensity * 3)
+
+                    -- DESPLAZAMIENTO HACIA ABAJO
+                    elseif pointerY > bottom - edgeDistance then
+                        local intensity = math.clamp(
+                            (pointerY - (bottom - edgeDistance)) / edgeDistance,
+                            0,
+                            1
+                        )
+
+                        scrollAmount = 2 + (intensity * 3)
+                    end
+
+                    if scrollAmount ~= 0 then
+                        local maximumScroll = math.max(
+                            0,
+                            dropdownListFrame.AbsoluteCanvasSize.Y
+                            - dropdownListFrame.AbsoluteSize.Y
+                        )
+
+                        local newCanvasY = math.clamp(
+                            dropdownListFrame.CanvasPosition.Y + scrollAmount,
+                            0,
+                            maximumScroll
+                        )
+
+                        dropdownListFrame.CanvasPosition =
+                            Vector2.new(0, newCanvasY)
+
+                        updateDragOrder()
+                    end
+                end
+            end)
+
+            -- FINALIZAR ARRASTRE
+            connectionUp = UserInputService.InputEnded:Connect(function(upInput)
+                if upInput ~= activeDragInput then return end
+
+                if activeDraggingBtn == item then
+                    item.BackgroundColor3 = COLOR_BUTTON
+                    dragIcon.TextColor3 = COLOR_MUTED
+
+                    dropdownListFrame.ScrollingEnabled = true
+                    activeDraggingBtn = nil
+
+                    if connectionMove then
+                        connectionMove:Disconnect()
+                    end
+
+                    if connectionUp then
+                        connectionUp:Disconnect()
+                    end
+
+                    saveToStorage()
+                    refreshDropdown()
+                end
+            end)
+        end)
+
+        item.MouseEnter:Connect(function()
+            if activeDraggingBtn == nil then
+                createTween(item, 0.12, {
+                    BackgroundColor3 = COLOR_BUTTON_HOVER
+                })
             end
         end)
 
-        -- Eventos Hover (Se deshabilitan visualmente si hay un arrastre en progreso)
-        item.MouseEnter:Connect(function() 
-            if activeDraggingBtn == nil then item.BackgroundColor3 = Color3.fromRGB(30, 30, 30) end
+        item.MouseLeave:Connect(function()
+            if activeDraggingBtn == nil then
+                createTween(item, 0.12, {
+                    BackgroundColor3 = COLOR_BUTTON
+                })
+            end
         end)
-        item.MouseLeave:Connect(function() 
-            if activeDraggingBtn == nil then item.BackgroundColor3 = COLOR_BUTTON_DROP end
+
+        item.MouseButton1Click:Connect(function()
+            textBox.Text = posName
         end)
-        item.MouseButton1Click:Connect(function() textBox.Text = posName end)
 
         dropdownButtons[posName] = item
     end
-    dropdownListFrame.CanvasSize = UDim2.new(0, 0, 0, #orderedNames * 28)
+
+    dropdownListFrame.CanvasSize = UDim2.new(
+        0,
+        0,
+        0,
+        #orderedNames * 35 + 14
+    )
 end
+
+---------------------------------------------------------
+-- ABRIR / CERRAR DROPDOWN
+---------------------------------------------------------
 
 dropdownMain.MouseButton1Click:Connect(function()
     dropdownActive = not dropdownActive
-    if dropdownActive then 
+
+    if dropdownActive then
         refreshDropdown()
+
         dropdownListFrame.Visible = true
-        TweenService:Create(dropdownListFrame, TweenInfo.new(0.2), {Size = UDim2.new(0, 120, 0, 210)}):Play()
-    else 
-        TweenService:Create(dropdownListFrame, TweenInfo.new(0.2), {Size = UDim2.new(0, 0, 0, 210)}):Play()
-        task.wait(0.2)
-        dropdownListFrame.Visible = false 
+
+        createTween(dropdownListFrame, 0.2, {
+            Size = UDim2.new(0, 130, 0, 270)
+        })
+
+        dropdownMain.Text = "VER TPS  ‹"
+    else
+        createTween(dropdownListFrame, 0.18, {
+            Size = UDim2.new(0, 0, 0, 270)
+        })
+
+        dropdownMain.Text = "VER TPS  ›"
+
+        task.wait(0.18)
+
+        dropdownListFrame.Visible = false
     end
 end)
 
--- EVENTOS BASE
-saveButton.MouseButton1Click:Connect(function() 
-    if textBox.Text ~= "" and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then 
+---------------------------------------------------------
+-- GUARDAR SAFE POINT
+---------------------------------------------------------
+
+saveButton.MouseButton1Click:Connect(function()
+    if textBox.Text ~= ""
+    and LocalPlayer.Character
+    and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+
         if not savedPositions[textBox.Text] then
             table.insert(orderedNames, textBox.Text)
         end
-        savedPositions[textBox.Text] = LocalPlayer.Character.HumanoidRootPart.CFrame
+
+        savedPositions[textBox.Text] =
+            LocalPlayer.Character.HumanoidRootPart.CFrame
+
         saveToStorage()
-        textBox.Text = "" 
+
+        textBox.Text = ""
         refreshDropdown()
-    end 
+    end
 end)
 
-tpButton.MouseButton1Click:Connect(function() 
-    if savedPositions[textBox.Text] and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then 
-        LocalPlayer.Character.HumanoidRootPart.CFrame = savedPositions[textBox.Text]
-    end 
+---------------------------------------------------------
+-- TELETRANSPORTE
+---------------------------------------------------------
+
+tpButton.MouseButton1Click:Connect(function()
+    if savedPositions[textBox.Text]
+    and LocalPlayer.Character
+    and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+
+        LocalPlayer.Character.HumanoidRootPart.CFrame =
+            savedPositions[textBox.Text]
+    end
 end)
 
-deleteButton.MouseButton1Click:Connect(function() 
-    if savedPositions[textBox.Text] then 
+---------------------------------------------------------
+-- BORRAR SAFE POINT
+---------------------------------------------------------
+
+deleteButton.MouseButton1Click:Connect(function()
+    if savedPositions[textBox.Text] then
         savedPositions[textBox.Text] = nil
+
         for i, name in ipairs(orderedNames) do
-            if name == textBox.Text then 
-                table.remove(orderedNames, i) 
-                break 
+            if name == textBox.Text then
+                table.remove(orderedNames, i)
+                break
             end
         end
+
         saveToStorage()
-        refreshDropdown() 
+        refreshDropdown()
+
         textBox.Text = ""
-    end 
+    end
 end)
+
+---------------------------------------------------------
+-- TWEEN TP
+---------------------------------------------------------
 
 local currentTween = nil
 local isTweening = false
@@ -485,14 +939,56 @@ local isTweening = false
 tweenTpButton.MouseButton1Click:Connect(function()
     if isTweening and currentTween then
         currentTween:Cancel()
+
         isTweening = false
-        tweenTpButton.Text = "Tween Tp"
+        tweenTpButton.Text = "TWEEN TP  →"
+
         return
     end
-    if savedPositions[textBox.Text] and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+
+    if savedPositions[textBox.Text]
+    and LocalPlayer.Character
+    and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+
         local hrp = LocalPlayer.Character.HumanoidRootPart
         local targetCFrame = savedPositions[textBox.Text]
+
         local distance = (hrp.Position - targetCFrame.Position).Magnitude
         local timeToTake = distance / tweenSpeed
-        local tweenInfo = TweenInfo.new(timeToTake, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, 0, false, 0)
-        currentTween = TweenService:Create(hrp, tw
+
+        local tweenInfo = TweenInfo.new(
+            timeToTake,
+            Enum.EasingStyle.Linear,
+            Enum.EasingDirection.Out,
+            0,
+            false,
+            0
+        )
+
+        currentTween = TweenService:Create(
+            hrp,
+            tweenInfo,
+            {CFrame = targetCFrame}
+        )
+
+        currentTween:Play()
+
+        isTweening = true
+        tweenTpButton.Text = "DETENER  ■"
+
+        currentTween.Completed:Connect(function(playbackState)
+            if playbackState == Enum.PlaybackState.Completed then
+                isTweening = false
+                tweenTpButton.Text = "TWEEN TP  →"
+            end
+        end)
+    end
+end)
+
+---------------------------------------------------------
+-- FINALIZACIÓN
+---------------------------------------------------------
+
+print("JS LIKE BETA // SAFE POINTS V3")
+print("Compact UI + Smooth Auto Scroll cargado.")
+
